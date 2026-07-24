@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { colors } from '../constants/colors';
 import { useCart } from '../hooks/useCart';
 import { formatCurrency } from '../utils/formatCurrency';
 
@@ -20,7 +21,7 @@ export function CartHeader({ onMenuPress }: Props) {
         accessibilityLabel="Open settings"
         hitSlop={8}
       >
-        <Ionicons name="menu" size={28} color="#1a1a1a" />
+        <Ionicons name="menu" size={28} color={colors.text} />
       </Pressable>
       <View style={styles.totals}>
         <Text style={styles.total}>
@@ -40,8 +41,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: '#e0e0e0',
-    backgroundColor: '#fff',
+    borderBottomColor: colors.border,
+    backgroundColor: colors.surface,
   },
   menuButton: {
     padding: 4,
@@ -52,11 +53,11 @@ const styles = StyleSheet.create({
   total: {
     fontSize: 28,
     fontWeight: '700',
-    color: '#1a1a1a',
+    color: colors.jadeDark,
   },
   itemCount: {
     fontSize: 14,
-    color: '#666',
+    color: colors.textMuted,
     marginTop: 2,
   },
 });

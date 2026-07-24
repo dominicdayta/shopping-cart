@@ -9,15 +9,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { colors } from '../constants/colors';
+import type { CartItem } from '../types/cart';
+import { formatNumberForCurrency } from '../utils/formatCurrency';
 import { validateAddItemInput } from '../utils/validateAddItem';
+import { useCart } from '../hooks/useCart';
 
 type Props = {
   visible: boolean;
   onClose: () => void;
   onSubmit: (name: string, quantity: number, unitPrice: number) => void;
+  editItem?: CartItem | null;
 };
 
-export function AddItemModal({ visible, onClose, onSubmit }: Props) {
+export function AddItemModal({ visible, onClose, onSubmit, editItem }: Props) {
+  const { settings } = useCart();
+  const isEditing = editItem != null;
+
   const [name, setName] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [unitPrice, setUnitPrice] = useState('0.0');
@@ -25,12 +33,20 @@ export function AddItemModal({ visible, onClose, onSubmit }: Props) {
 
   useEffect(() => {
     if (visible) {
-      setName('');
-      setQuantity('1');
-      setUnitPrice('0.0');
+      if (editItem) {
+        setName(editItem.name);
+        setQuantity(String(editItem.quantity));
+        setUnitPrice(
+          formatNumberForCurrency(editItem.unitPrice, settings.currencyCode)
+        );
+      } else {
+        setName('');
+        setQuantity('1');
+        setUnitPrice('0.0');
+      }
       setError(null);
     }
-  }, [visible]);
+  }, [visible, editItem, settings.currencyCode]);
 
   function handleSubmit() {
     const result = validateAddItemInput(name, quantity, unitPrice);
@@ -51,7 +67,7 @@ export function AddItemModal({ visible, onClose, onSubmit }: Props) {
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
         <View style={styles.sheet}>
-          <Text style={styles.title}>Add Item</Text>
+          <Text style={styles.title}>{isEditing ? 'Edit Item' : 'Add Item'}</Text>
 
           <Text style={styles.label}>Name</Text>
           <TextInput
@@ -59,6 +75,7 @@ export function AddItemModal({ visible, onClose, onSubmit }: Props) {
             value={name}
             onChangeText={setName}
             placeholder="e.g. Milk"
+            placeholderTextColor={colors.textMuted}
             autoFocus
             returnKeyType="next"
           />
@@ -89,7 +106,7 @@ export function AddItemModal({ visible, onClose, onSubmit }: Props) {
               <Text style={styles.cancelText}>Cancel</Text>
             </Pressable>
             <Pressable style={[styles.button, styles.submitButton]} onPress={handleSubmit}>
-              <Text style={styles.submitText}>Add</Text>
+              <Text style={styles.submitText}>{isEditing ? 'Save' : 'Add'}</Text>
             </Pressable>
           </View>
         </View>
@@ -109,10 +126,10 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.4)',
+    backgroundColor: colors.overlay,
   },
   sheet: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 20,
@@ -122,26 +139,27 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
     marginBottom: 16,
-    color: '#1a1a1a',
+    color: colors.text,
   },
   label: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#444',
+    color: colors.textSecondary,
     marginBottom: 6,
     marginTop: 8,
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: colors.border,
     borderRadius: 8,
     paddingHorizontal: 12,
     paddingVertical: 10,
     fontSize: 16,
-    backgroundColor: '#fafafa',
+    backgroundColor: colors.background,
+    color: colors.text,
   },
   error: {
-    color: '#e53935',
+    color: colors.danger,
     marginTop: 12,
     fontSize: 14,
   },
@@ -157,18 +175,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cancelButton: {
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.jadeLight,
   },
   submitButton: {
-    backgroundColor: '#1976d2',
+    backgroundColor: colors.jade,
   },
   cancelText: {
-    color: '#333',
+    color: colors.text,
     fontWeight: '600',
     fontSize: 16,
   },
   submitText: {
-    color: '#fff',
+    color: colors.surface,
     fontWeight: '600',
     fontSize: 16,
   },

@@ -135,6 +135,55 @@ export function applyRemoveItem(
   );
 }
 
+export function applyUpdateItem(
+  cart: ActiveCart,
+  id: string,
+  name: string,
+  quantity: number,
+  unitPrice: number,
+  at: string = nowIso()
+): ActiveCart {
+  const trimmed = name.trim();
+  if (!trimmed || quantity <= 0 || unitPrice < 0) {
+    return cart;
+  }
+
+  const target = cart.items.find((item) => item.id === id);
+  if (!target) {
+    return cart;
+  }
+
+  const mergeTarget = findMergeTarget(cart.items, trimmed, unitPrice);
+  if (mergeTarget && mergeTarget.id !== id) {
+    const items = cart.items
+      .filter((item) => item.id !== id)
+      .map((item) =>
+        item.id === mergeTarget.id
+          ? {
+              ...item,
+              quantity: item.quantity + quantity,
+              lastModifiedAt: at,
+            }
+          : item
+      );
+    return bumpCart({ ...cart, items }, at);
+  }
+
+  const items = cart.items.map((item) =>
+    item.id === id
+      ? {
+          ...item,
+          name: trimmed,
+          quantity,
+          unitPrice,
+          lastModifiedAt: at,
+        }
+      : item
+  );
+
+  return bumpCart({ ...cart, items }, at);
+}
+
 export function applyTripName(
   cart: ActiveCart,
   name: string,

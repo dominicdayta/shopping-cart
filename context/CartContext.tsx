@@ -28,6 +28,7 @@ import {
   applyRemoveItem,
   applyTripDescription,
   applyTripName,
+  applyUpdateItem,
 } from '../utils/cartMutations';
 import { nowIso } from '../utils/timestamps';
 
@@ -39,6 +40,7 @@ export type CartContextValue = {
   summary: CartSummary;
   isLoading: boolean;
   addItem: (name: string, quantity: number, unitPrice: number) => void;
+  updateItem: (id: string, name: string, quantity: number, unitPrice: number) => void;
   incrementItem: (id: string) => void;
   decrementItem: (id: string) => void;
   removeItem: (id: string) => void;
@@ -136,6 +138,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
     [scheduleSave]
   );
 
+  const updateItem = useCallback(
+    (id: string, name: string, quantity: number, unitPrice: number) => {
+      setActiveCart((prev) => applyUpdateItem(prev, id, name, quantity, unitPrice));
+      scheduleSave();
+    },
+    [scheduleSave]
+  );
+
   const incrementItem = useCallback(
     (id: string) => {
       setActiveCart((prev) => applyIncrementItem(prev, id));
@@ -209,6 +219,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       summary,
       isLoading,
       addItem,
+      updateItem,
       incrementItem,
       decrementItem,
       removeItem,
@@ -223,6 +234,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       summary,
       isLoading,
       addItem,
+      updateItem,
       incrementItem,
       decrementItem,
       removeItem,

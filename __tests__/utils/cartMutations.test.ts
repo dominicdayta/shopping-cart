@@ -1,5 +1,5 @@
 import * as activeCartRepository from '../../storage/activeCartRepository';
-import { applyAddItem, applyDecrementItem, applyIncrementItem, applyRemoveItem } from '../../utils/cartMutations';
+import { applyAddItem, applyDecrementItem, applyIncrementItem, applyRemoveItem, applyUpdateItem } from '../../utils/cartMutations';
 import { makeCartItem } from '../helpers/fixtures';
 
 function emptyCart() {
@@ -90,5 +90,39 @@ describe('cartMutations', () => {
     };
     const cart = applyRemoveItem(base, 'id-1', now);
     expect(cart.items).toHaveLength(0);
+  });
+
+  it('updates item fields in place', () => {
+    const base = {
+      ...emptyCart(),
+      items: [makeCartItem({ id: 'id-1', name: 'Milk', quantity: 2, unitPrice: 120 })],
+    };
+    const cart = applyUpdateItem(base, 'id-1', 'Oat Milk', 3, 150, now);
+    expect(cart.items).toHaveLength(1);
+    expect(cart.items[0]).toMatchObject({
+      id: 'id-1',
+      name: 'Oat Milk',
+      quantity: 3,
+      unitPrice: 150,
+      lastModifiedAt: now,
+    });
+  });
+
+  it('merges updated item into matching row', () => {
+    const base = {
+      ...emptyCart(),
+      items: [
+        makeCartItem({ id: 'id-1', name: 'Milk', quantity: 1, unitPrice: 120 }),
+        makeCartItem({ id: 'id-2', name: 'Bread', quantity: 2, unitPrice: 80 }),
+      ],
+    };
+    const cart = applyUpdateItem(base, 'id-2', 'Milk', 2, 120, now);
+    expect(cart.items).toHaveLength(1);
+    expect(cart.items[0]).toMatchObject({
+      id: 'id-1',
+      name: 'Milk',
+      quantity: 3,
+      unitPrice: 120,
+    });
   });
 });

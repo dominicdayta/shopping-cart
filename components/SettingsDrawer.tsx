@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CURRENCIES, type CurrencyCode } from '../constants/currencies';
+import { colors } from '../constants/colors';
 import { useCart } from '../hooks/useCart';
 
 const DRAWER_WIDTH = Math.min(Dimensions.get('window').width * 0.8, 320);
@@ -144,7 +145,7 @@ const styles = StyleSheet.create({
     left: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
     paddingHorizontal: 16,
     shadowColor: '#000',
     shadowOffset: { width: 2, height: 0 },
@@ -156,12 +157,12 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
     marginBottom: 24,
-    color: '#1a1a1a',
+    color: colors.text,
   },
   sectionLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#888',
+    color: colors.textMuted,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     marginBottom: 8,
@@ -178,7 +179,7 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   optionSelected: {
-    backgroundColor: '#e3f2fd',
+    backgroundColor: colors.jadeLight,
   },
   optionSymbol: {
     fontSize: 22,
@@ -192,16 +193,16 @@ const styles = StyleSheet.create({
   optionLabel: {
     fontSize: 16,
     fontWeight: '500',
-    color: '#1a1a1a',
+    color: colors.text,
   },
   optionCode: {
     fontSize: 13,
-    color: '#888',
+    color: colors.textMuted,
     marginTop: 2,
   },
   checkmark: {
     fontSize: 18,
-    color: '#1976d2',
+    color: colors.jade,
     fontWeight: '700',
   },
   branding: {
@@ -211,25 +212,25 @@ const styles = StyleSheet.create({
   },
   brandingTitle: {
     fontSize: 12,
-    color: '#aaa',
+    color: colors.textMuted,
     fontWeight: '500',
     letterSpacing: 0.3,
   },
   brandingCredit: {
     fontSize: 10,
-    color: '#bbb',
+    color: colors.textMuted,
     marginTop: 3,
     textAlign: 'center',
   },
   closeButton: {
     paddingVertical: 14,
     alignItems: 'center',
-    backgroundColor: '#f0f0f0',
+    backgroundColor: colors.jadeLight,
     borderRadius: 8,
   },
   closeText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: colors.text,
   },
 });

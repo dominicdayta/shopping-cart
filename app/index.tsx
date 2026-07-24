@@ -9,9 +9,15 @@ import { SwipeListView } from 'react-native-swipe-list-view';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddItemModal } from '../components/AddItemModal';
 import { CartHeader } from '../components/CartHeader';
-import { CartItemHiddenRow, CartItemRow, DELETE_WIDTH, QUANTITY_WIDTH } from '../components/CartItemRow';
+import {
+  CartItemHiddenRow,
+  CartItemRow,
+  LEFT_ACTIONS_WIDTH,
+  QUANTITY_WIDTH,
+} from '../components/CartItemRow';
 import { FloatingAddButton } from '../components/FloatingAddButton';
 import { SettingsDrawer } from '../components/SettingsDrawer';
+import { colors } from '../constants/colors';
 import { useCart } from '../hooks/useCart';
 import type { CartItem } from '../types/cart';
 
@@ -21,21 +27,44 @@ export default function CartScreen() {
     activeCart,
     isLoading,
     addItem,
+    updateItem,
     incrementItem,
     decrementItem,
     removeItem,
   } = useCart();
 
   const [addModalVisible, setAddModalVisible] = useState(false);
+  const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);
   const listRef = useRef<SwipeListView<CartItem>>(null);
+
+  const itemModalVisible = addModalVisible || editingItem !== null;
+
+  function handleCloseItemModal() {
+    setAddModalVisible(false);
+    setEditingItem(null);
+  }
+
+  function handleOpenEdit(item: CartItem) {
+    listRef.current?.closeAllOpenRows();
+    setAddModalVisible(false);
+    setEditingItem(item);
+  }
+
+  function handleItemSubmit(name: string, quantity: number, unitPrice: number) {
+    if (editingItem) {
+      updateItem(editingItem.id, name, quantity, unitPrice);
+    } else {
+      addItem(name, quantity, unitPrice);
+    }
+  }
 
   if (isLoading) {
     return (
       <View style={styles.container}>
         <View style={[styles.statusBarFill, { height: insets.top }]} />
         <View style={styles.loading}>
-          <ActivityIndicator size="large" color="#1976d2" />
+          <ActivityIndicator size="large" color={colors.jade} />
         </View>
       </View>
     );
@@ -61,14 +90,16 @@ export default function CartScreen() {
           renderItem={({ item }) => <CartItemRow item={item} />}
           renderHiddenItem={({ item }) => (
             <CartItemHiddenRow
+              item={item}
+              onEdit={() => handleOpenEdit(item)}
               onDelete={() => removeItem(item.id)}
               onIncrement={() => incrementItem(item.id)}
               onDecrement={() => decrementItem(item.id)}
             />
           )}
-          leftOpenValue={DELETE_WIDTH}
+          leftOpenValue={LEFT_ACTIONS_WIDTH}
           rightOpenValue={-QUANTITY_WIDTH}
-          stopLeftSwipe={DELETE_WIDTH}
+          stopLeftSwipe={LEFT_ACTIONS_WIDTH}
           stopRightSwipe={-QUANTITY_WIDTH}
           disableRightSwipe={false}
           disableLeftSwipe={false}
@@ -85,9 +116,10 @@ export default function CartScreen() {
       <FloatingAddButton onPress={() => setAddModalVisible(true)} />
 
       <AddItemModal
-        visible={addModalVisible}
-        onClose={() => setAddModalVisible(false)}
-        onSubmit={addItem}
+        visible={itemModalVisible}
+        onClose={handleCloseItemModal}
+        onSubmit={handleItemSubmit}
+        editItem={editingItem}
       />
 
       <SettingsDrawer
@@ -101,22 +133,22 @@ export default function CartScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   statusBarFill: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   loading: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#f5f5f5',
+    backgroundColor: colors.background,
   },
   listContent: {
     paddingBottom: 100,
   },
   list: {
-    backgroundColor: '#fff',
+    backgroundColor: colors.surface,
   },
   empty: {
     flex: 1,
@@ -127,12 +159,12 @@ const styles = StyleSheet.create({
   emptyTitle: {
     fontSize: 20,
     fontWeight: '600',
-    color: '#333',
+    color: colors.text,
     marginBottom: 8,
   },
   emptySubtitle: {
     fontSize: 15,
-    color: '#888',
+    color: colors.textMuted,
     textAlign: 'center',
   },
 });

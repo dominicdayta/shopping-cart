@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors } from '../constants/colors';
 
 type Props = {
   onPress: () => void;
@@ -27,7 +28,7 @@ const styles = StyleSheet.create({
     width: 60,
     height: 60,
     borderRadius: 30,
-    backgroundColor: '#1976d2',
+    backgroundColor: colors.lime,
     justifyContent: 'center',
     alignItems: 'center',
     shadowColor: '#000',
