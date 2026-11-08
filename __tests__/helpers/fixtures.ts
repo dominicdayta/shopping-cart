@@ -22,6 +22,7 @@ export function makeSettings(overrides: Partial<AppSettings> = {}): AppSettings 
     tipEnabled: false,
     tipRate: 0.15,
     tipAppliesTo: 'subtotal',
+    fabPosition: null,
     ...overrides,
   };
 }

@@ -8,9 +8,15 @@ export type CartItem = {
 };
 
 export type ActiveCart = {
+  id: string;
   items: CartItem[];
   name: string;
   description: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type CartDeck = {
+  activeCartId: string;
+  carts: ActiveCart[];
 };

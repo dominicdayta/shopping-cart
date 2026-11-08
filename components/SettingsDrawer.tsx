@@ -118,7 +118,7 @@ export function SettingsDrawer({ visible, onClose }: Props) {
             })}
           </ScrollView>
           <View style={styles.branding}>
-            <Text style={styles.brandingTitle}>Shopping Cart</Text>
+            <Text style={styles.brandingTitle}>Descartes</Text>
             <Text style={styles.brandingCredit}>
               Developed by @sulatronika (Dominic Dayta)
             </Text>

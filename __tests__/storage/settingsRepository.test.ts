@@ -20,6 +20,7 @@ describe('settingsRepository', () => {
       tipEnabled: false,
       tipRate: 0.15,
       tipAppliesTo: 'subtotal',
+      fabPosition: null,
     });
   });
 

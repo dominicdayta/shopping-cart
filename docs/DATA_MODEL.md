@@ -2,7 +2,8 @@
 
 ## Entity relationship
 
-- **ActiveCart**: live shopping session (one at a time, AsyncStorage)
+- **CartDeck**: the open carts, in order, plus which one is focused
+- **ActiveCart**: one live shopping session (its own file under `carts/`)
 - **CartItem**: line items in the active cart or snapshotted in a completed trip
 - **AppSettings**: global preferences (currency, future tax/tip)
 - **CompletedTrip**: immutable archive created on checkout
@@ -29,11 +30,21 @@ type CartItem = {
 
 ```typescript
 type ActiveCart = {
+  id: string;
   items: CartItem[];
-  name: string;            // empty in v1 UI
+  name: string;            // friend or cart label, default "Cart N"
   description: string;     // empty in v1 UI
   createdAt: string;
   updatedAt: string;
+};
+```
+
+### CartDeck
+
+```typescript
+type CartDeck = {
+  activeCartId: string;
+  carts: ActiveCart[];
 };
 ```
 
@@ -49,6 +60,7 @@ type AppSettings = {
   tipEnabled: boolean;       // default false
   tipRate: number;           // default 0.15
   tipAppliesTo: 'subtotal' | 'afterTax';
+  fabPosition: { x: number; y: number } | null;
 };
 ```
 
@@ -97,9 +109,10 @@ type TripManifestEntry = {
 
 | Field                     | Set when          | Updated when           | v1 UI |
 | ------------------------- | ----------------- | ---------------------- | ----- |
+| `ActiveCart.id`           | New cart created  | Never                  | No    |
 | `ActiveCart.createdAt`    | New cart created  | Never                  | No    |
 | `ActiveCart.updatedAt`    | Any cart mutation | Every mutation         | No    |
-| `ActiveCart.name`         | Default `""`      | `setTripName()`        | No    |
+| `ActiveCart.name`         | Default `Cart N`  | Rename dialog          | Yes   |
 | `ActiveCart.description`  | Default `""`      | `setTripDescription()` | No    |
 | `CartItem.addedAt`        | Item first added  | Never                  | No    |
 | `CartItem.lastModifiedAt` | Item added        | Merge, +/-, add        | No    |
@@ -126,7 +139,9 @@ When adding an item, find existing row where `name` matches (case-insensitive tr
 
 ## Defaults
 
-**New ActiveCart:** empty items, `name=""`, `description=""`, `createdAt` and `updatedAt` set to now.
+**New ActiveCart:** empty items, `name` set to the next `Cart N` label, `description=""`, `createdAt` and `updatedAt` set to now. A blank rename keeps that default label instead of storing an empty string.
+
+**New CartDeck:** one cart, and that cart is focused. Closing the last cart immediately opens a replacement blank cart.
 
 **New CartItem:** uuid id, `addedAt` and `lastModifiedAt` set to now.
 

@@ -1,54 +1,54 @@
-import { useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { SwipeListView } from 'react-native-swipe-list-view';
+import { useState } from 'react';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AddItemModal } from '../components/AddItemModal';
+import { CartDeckView } from '../components/CartDeckView';
 import { CartHeader } from '../components/CartHeader';
-import {
-  CartItemHiddenRow,
-  CartItemRow,
-  LEFT_ACTIONS_WIDTH,
-  QUANTITY_WIDTH,
-} from '../components/CartItemRow';
+import { CartPage } from '../components/CartPage';
 import { FloatingAddButton } from '../components/FloatingAddButton';
+import { RenameCartModal } from '../components/RenameCartModal';
 import { SettingsDrawer } from '../components/SettingsDrawer';
 import { colors } from '../constants/colors';
 import { useCart } from '../hooks/useCart';
 import type { CartItem } from '../types/cart';
+import { displayCartName } from '../utils/cartDeck';
 
 export default function CartScreen() {
   const insets = useSafeAreaInsets();
   const {
     activeCart,
+    carts,
+    settings,
     isLoading,
     addItem,
     updateItem,
     incrementItem,
     decrementItem,
     removeItem,
+    addCart,
+    closeCart,
+    selectCart,
+    renameCart,
+    setFabPosition,
   } = useCart();
 
   const [addModalVisible, setAddModalVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<CartItem | null>(null);
   const [settingsVisible, setSettingsVisible] = useState(false);
-  const listRef = useRef<SwipeListView<CartItem>>(null);
+  const [renameTargetId, setRenameTargetId] = useState<string | null>(null);
+  const [fabLocked, setFabLocked] = useState(false);
+  const [bounds, setBounds] = useState({ width: 0, height: 0 });
 
+  const renameIndex =
+    renameTargetId == null
+      ? -1
+      : carts.findIndex((cart) => cart.id === renameTargetId);
+  const renameTarget = renameIndex >= 0 ? carts[renameIndex] : null;
   const itemModalVisible = addModalVisible || editingItem !== null;
 
   function handleCloseItemModal() {
     setAddModalVisible(false);
     setEditingItem(null);
-  }
-
-  function handleOpenEdit(item: CartItem) {
-    listRef.current?.closeAllOpenRows();
-    setAddModalVisible(false);
-    setEditingItem(item);
   }
 
   function handleItemSubmit(name: string, quantity: number, unitPrice: number) {
@@ -71,55 +71,70 @@ export default function CartScreen() {
   }
 
   return (
-    <View style={styles.container}>
+    <View
+      style={styles.container}
+      onLayout={(event) => {
+        const { width, height } = event.nativeEvent.layout;
+        setBounds((current) =>
+          current.width === width && current.height === height
+            ? current
+            : { width, height }
+        );
+      }}
+    >
       <View style={[styles.statusBarFill, { height: insets.top }]} />
-      <CartHeader onMenuPress={() => setSettingsVisible(true)} />
+      <CartDeckView
+        carts={carts}
+        activeCartId={activeCart.id}
+        settings={settings}
+        onSelect={selectCart}
+        onAdd={addCart}
+        onClose={closeCart}
+        onRename={setRenameTargetId}
+        onInteractionLocked={setFabLocked}
+        header={
+          <CartHeader onMenuPress={() => setSettingsVisible(true)} />
+        }
+        renderPage={(cart, active) => (
+          <CartPage
+            items={cart.items}
+            active={active}
+            onEdit={setEditingItem}
+            onDelete={removeItem}
+            onIncrement={incrementItem}
+            onDecrement={decrementItem}
+          />
+        )}
+      />
 
-      {activeCart.items.length === 0 ? (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>Your cart is empty</Text>
-          <Text style={styles.emptySubtitle}>
-            Tap + to add your first item
-          </Text>
-        </View>
-      ) : (
-        <SwipeListView
-          ref={listRef}
-          data={activeCart.items}
-          keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <CartItemRow item={item} />}
-          renderHiddenItem={({ item }) => (
-            <CartItemHiddenRow
-              item={item}
-              onEdit={() => handleOpenEdit(item)}
-              onDelete={() => removeItem(item.id)}
-              onIncrement={() => incrementItem(item.id)}
-              onDecrement={() => decrementItem(item.id)}
-            />
-          )}
-          leftOpenValue={LEFT_ACTIONS_WIDTH}
-          rightOpenValue={-QUANTITY_WIDTH}
-          stopLeftSwipe={LEFT_ACTIONS_WIDTH}
-          stopRightSwipe={-QUANTITY_WIDTH}
-          disableRightSwipe={false}
-          disableLeftSwipe={false}
-          swipeToOpenPercent={20}
-          swipeToClosePercent={20}
-          friction={10}
-          tension={40}
-          useNativeDriver
-          style={styles.list}
-          contentContainerStyle={styles.listContent}
+      {bounds.width > 0 ? (
+        <FloatingAddButton
+          onPress={() => setAddModalVisible(true)}
+          position={settings.fabPosition}
+          onPositionCommit={setFabPosition}
+          hidden={fabLocked}
+          bounds={bounds}
         />
-      )}
-
-      <FloatingAddButton onPress={() => setAddModalVisible(true)} />
+      ) : null}
 
       <AddItemModal
         visible={itemModalVisible}
         onClose={handleCloseItemModal}
         onSubmit={handleItemSubmit}
         editItem={editingItem}
+      />
+
+      <RenameCartModal
+        visible={renameTarget != null}
+        initialName={
+          renameTarget ? displayCartName(renameTarget.name, renameIndex) : ''
+        }
+        onClose={() => setRenameTargetId(null)}
+        onSave={(name) => {
+          if (renameTarget) {
+            renameCart(renameTarget.id, name);
+          }
+        }}
       />
 
       <SettingsDrawer
@@ -143,28 +158,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: colors.background,
-  },
-  listContent: {
-    paddingBottom: 100,
-  },
-  list: {
-    backgroundColor: colors.surface,
-  },
-  empty: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 32,
-  },
-  emptyTitle: {
-    fontSize: 20,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: 8,
-  },
-  emptySubtitle: {
-    fontSize: 15,
-    color: colors.textMuted,
-    textAlign: 'center',
   },
 });

@@ -3,11 +3,16 @@ import type { ActiveCart } from '../types/cart';
 import { nowIso } from '../utils/timestamps';
 import { STORAGE_KEYS } from './keys';
 
-export function createEmptyCart(): ActiveCart {
-  const now = nowIso();
+export function createEmptyCart(options?: {
+  id?: string;
+  name?: string;
+  now?: string;
+}): ActiveCart {
+  const now = options?.now ?? nowIso();
   return {
+    id: options?.id ?? '',
     items: [],
-    name: '',
+    name: options?.name ?? '',
     description: '',
     createdAt: now,
     updatedAt: now,
@@ -22,9 +27,13 @@ export async function load(): Promise<ActiveCart> {
 
   try {
     const parsed = JSON.parse(raw) as ActiveCart;
+    const base = createEmptyCart();
     return {
-      ...createEmptyCart(),
+      ...base,
       ...parsed,
+      id: parsed.id || base.id,
+      name: parsed.name ?? '',
+      description: parsed.description ?? '',
       items: parsed.items ?? [],
     };
   } catch {

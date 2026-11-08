@@ -11,31 +11,54 @@ import React, {
 } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { CurrencyCode } from '../constants/currencies';
-import * as activeCartRepository from '../storage/activeCartRepository';
+import * as cartDeckRepository from '../storage/cartDeckRepository';
 import * as receiptRepository from '../storage/receiptRepository';
 import * as settingsRepository from '../storage/settingsRepository';
-import type { ActiveCart } from '../types/cart';
-import type { AppSettings } from '../types/settings';
+import { createEmptyCart } from '../storage/activeCartRepository';
+import type { ActiveCart, CartDeck } from '../types/cart';
+import type { AppSettings, FabPosition } from '../types/settings';
 import { buildCompletedTrip } from '../utils/buildCompletedTrip';
 import {
   calculateCartSummary,
   type CartSummary,
 } from '../utils/cartCalculations';
 import {
+  addCart as addCartToDeck,
+  getActiveCart,
+  mapActiveCart,
+  nextDefaultCartName,
+  removeCart as removeCartFromDeck,
+  renameCart as renameCartInDeck,
+  replaceCart,
+  selectCart as selectCartInDeck,
+} from '../utils/cartDeck';
+import {
   applyAddItem,
   applyDecrementItem,
   applyIncrementItem,
   applyRemoveItem,
   applyTripDescription,
-  applyTripName,
   applyUpdateItem,
 } from '../utils/cartMutations';
 import { nowIso } from '../utils/timestamps';
 
 const SAVE_DEBOUNCE_MS = 300;
 
+function freshCart(existing: Array<{ name: string }>): ActiveCart {
+  return createEmptyCart({
+    id: Crypto.randomUUID(),
+    name: nextDefaultCartName(existing),
+  });
+}
+
+function initialDeck(): CartDeck {
+  const cart = freshCart([]);
+  return { activeCartId: cart.id, carts: [cart] };
+}
+
 export type CartContextValue = {
   activeCart: ActiveCart;
+  carts: ActiveCart[];
   settings: AppSettings;
   summary: CartSummary;
   isLoading: boolean;
@@ -47,26 +70,31 @@ export type CartContextValue = {
   setCurrency: (code: CurrencyCode) => void;
   setTripName: (name: string) => void;
   setTripDescription: (description: string) => void;
+  setFabPosition: (position: FabPosition) => void;
+  addCart: () => void;
+  closeCart: (id: string) => void;
+  selectCart: (id: string) => void;
+  renameCart: (id: string, name: string) => void;
   checkout: () => Promise<void>;
 };
 
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
-  const [activeCart, setActiveCart] = useState<ActiveCart>(
-    activeCartRepository.createEmptyCart()
-  );
+  const [deck, setDeck] = useState<CartDeck>(initialDeck);
   const [settings, setSettings] = useState<AppSettings>(
     settingsRepository.defaultSettings()
   );
   const [isLoading, setIsLoading] = useState(true);
 
-  const activeCartRef = useRef(activeCart);
+  const deckRef = useRef(deck);
   const settingsRef = useRef(settings);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  activeCartRef.current = activeCart;
+  deckRef.current = deck;
   settingsRef.current = settings;
+
+  const activeCart = useMemo(() => getActiveCart(deck), [deck]);
 
   const summary = useMemo(
     () => calculateCartSummary(activeCart.items, settings),
@@ -79,7 +107,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       saveTimerRef.current = null;
     }
     await Promise.all([
-      activeCartRepository.save(activeCartRef.current),
+      cartDeckRepository.saveDeck(deckRef.current),
       settingsRepository.save(settingsRef.current),
     ]);
   }, []);
@@ -93,13 +121,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }, SAVE_DEBOUNCE_MS);
   }, [flushSave]);
 
+  const commitDeck = useCallback(
+    (next: CartDeck) => {
+      deckRef.current = next;
+      setDeck(next);
+      scheduleSave();
+    },
+    [scheduleSave]
+  );
+
   useEffect(() => {
     async function load() {
-      const [cart, loadedSettings] = await Promise.all([
-        activeCartRepository.load(),
+      const [loadedDeck, loadedSettings] = await Promise.all([
+        cartDeckRepository.loadDeck(),
         settingsRepository.load(),
       ]);
-      setActiveCart(cart);
+      deckRef.current = loadedDeck;
+      settingsRef.current = loadedSettings;
+      setDeck(loadedDeck);
       setSettings(loadedSettings);
       setIsLoading(false);
     }
@@ -128,93 +167,149 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback(
     (name: string, quantity: number, unitPrice: number) => {
-      setActiveCart((prev) =>
-        applyAddItem(prev, name, quantity, unitPrice, {
-          newItemId: Crypto.randomUUID(),
-        })
+      commitDeck(
+        mapActiveCart(deckRef.current, (cart) =>
+          applyAddItem(cart, name, quantity, unitPrice, {
+            newItemId: Crypto.randomUUID(),
+          })
+        )
       );
-      scheduleSave();
     },
-    [scheduleSave]
+    [commitDeck]
   );
 
   const updateItem = useCallback(
     (id: string, name: string, quantity: number, unitPrice: number) => {
-      setActiveCart((prev) => applyUpdateItem(prev, id, name, quantity, unitPrice));
-      scheduleSave();
+      commitDeck(
+        mapActiveCart(deckRef.current, (cart) =>
+          applyUpdateItem(cart, id, name, quantity, unitPrice)
+        )
+      );
     },
-    [scheduleSave]
+    [commitDeck]
   );
 
   const incrementItem = useCallback(
     (id: string) => {
-      setActiveCart((prev) => applyIncrementItem(prev, id));
-      scheduleSave();
+      commitDeck(
+        mapActiveCart(deckRef.current, (cart) => applyIncrementItem(cart, id))
+      );
     },
-    [scheduleSave]
+    [commitDeck]
   );
 
   const decrementItem = useCallback(
     (id: string) => {
-      setActiveCart((prev) => applyDecrementItem(prev, id));
-      scheduleSave();
+      commitDeck(
+        mapActiveCart(deckRef.current, (cart) => applyDecrementItem(cart, id))
+      );
     },
-    [scheduleSave]
+    [commitDeck]
   );
 
   const removeItem = useCallback(
     (id: string) => {
-      setActiveCart((prev) => applyRemoveItem(prev, id));
-      scheduleSave();
+      commitDeck(
+        mapActiveCart(deckRef.current, (cart) => applyRemoveItem(cart, id))
+      );
     },
-    [scheduleSave]
+    [commitDeck]
   );
 
   const setCurrency = useCallback(
     (code: CurrencyCode) => {
-      setSettings((prev) => ({ ...prev, currencyCode: code }));
+      const next = { ...settingsRef.current, currencyCode: code };
+      settingsRef.current = next;
+      setSettings(next);
       scheduleSave();
     },
     [scheduleSave]
+  );
+
+  const renameCart = useCallback(
+    (id: string, name: string) => {
+      commitDeck(renameCartInDeck(deckRef.current, id, name));
+    },
+    [commitDeck]
   );
 
   const setTripName = useCallback(
     (name: string) => {
-      setActiveCart((prev) => applyTripName(prev, name));
-      scheduleSave();
+      renameCart(getActiveCart(deckRef.current).id, name);
     },
-    [scheduleSave]
+    [renameCart]
   );
 
   const setTripDescription = useCallback(
     (description: string) => {
-      setActiveCart((prev) => applyTripDescription(prev, description));
+      commitDeck(
+        mapActiveCart(deckRef.current, (cart) =>
+          applyTripDescription(cart, description)
+        )
+      );
+    },
+    [commitDeck]
+  );
+
+  const setFabPosition = useCallback(
+    (position: FabPosition) => {
+      const next = { ...settingsRef.current, fabPosition: position };
+      settingsRef.current = next;
+      setSettings(next);
       scheduleSave();
     },
     [scheduleSave]
   );
 
+  const addCart = useCallback(() => {
+    const cart = freshCart(deckRef.current.carts);
+    commitDeck(addCartToDeck(deckRef.current, cart));
+  }, [commitDeck]);
+
+  const closeCart = useCallback(
+    (id: string) => {
+      const remaining = deckRef.current.carts.filter((cart) => cart.id !== id);
+      const replacement = freshCart(remaining);
+      commitDeck(removeCartFromDeck(deckRef.current, id, replacement));
+    },
+    [commitDeck]
+  );
+
+  const selectCart = useCallback(
+    (id: string) => {
+      const next = selectCartInDeck(deckRef.current, id);
+      if (next.activeCartId === deckRef.current.activeCartId) {
+        return;
+      }
+      commitDeck(next);
+    },
+    [commitDeck]
+  );
+
   const checkout = useCallback(async () => {
-    const cart = activeCartRef.current;
-    const currentSettings = settingsRef.current;
+    const current = deckRef.current;
+    const cart = getActiveCart(current);
     const trip = buildCompletedTrip(
       cart,
-      currentSettings,
+      settingsRef.current,
       Crypto.randomUUID(),
       nowIso()
     );
 
     await receiptRepository.saveTrip(trip);
-    await activeCartRepository.clear();
 
-    const empty = activeCartRepository.createEmptyCart();
-    setActiveCart(empty);
+    const others = current.carts.filter((item) => item.id !== cart.id);
+    const replacement = freshCart(others);
+    const next = replaceCart(current, cart.id, replacement);
+    deckRef.current = next;
+    setDeck(next);
     await flushSave();
   }, [flushSave]);
 
   const value = useMemo<CartContextValue>(
     () => ({
       activeCart,
+      carts: deck.carts,
       settings,
       summary,
       isLoading,
@@ -226,10 +321,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCurrency,
       setTripName,
       setTripDescription,
+      setFabPosition,
+      addCart,
+      closeCart,
+      selectCart,
+      renameCart,
       checkout,
     }),
     [
       activeCart,
+      deck.carts,
       settings,
       summary,
       isLoading,
@@ -241,6 +342,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
       setCurrency,
       setTripName,
       setTripDescription,
+      setFabPosition,
+      addCart,
+      closeCart,
+      selectCart,
+      renameCart,
       checkout,
     ]
   );

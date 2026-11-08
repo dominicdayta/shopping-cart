@@ -2,16 +2,23 @@
 
 ## Repositories
 
-### activeCartRepository
+### cartDeckRepository
 
 ```typescript
-createEmpty(): ActiveCart
-load(): Promise<ActiveCart>
-save(cart: ActiveCart): Promise<void>
-clear(): Promise<void>
+loadDeck(): Promise<CartDeck>
+saveDeck(deck: CartDeck): Promise<void>
 ```
 
-**Key:** `@shopping-cart/active-cart` (AsyncStorage JSON)
+**Files:** one JSON file per open cart, plus an index.
+
+```
+<DocumentDirectory>/carts/
+├── index.json          # { version, activeCartId, order }
+├── <cart-id>.json
+└── ...
+```
+
+`createEmptyCart()` still lives in `activeCartRepository`. The legacy AsyncStorage key `@shopping-cart/active-cart` is read once on first launch, copied into `carts/`, then removed.
 
 ### settingsRepository
 
@@ -38,19 +45,24 @@ deleteTrip(id: string): Promise<void>
 ## File layout
 
 ```
-<DocumentDirectory>/trips/
-├── manifest.json
-├── 2026-07-24T14-30-22_abc12345.csv
-└── ...
+<DocumentDirectory>/
+├── carts/
+│   ├── index.json
+│   └── <cart-id>.json
+└── trips/
+    ├── manifest.json
+    ├── 2026-07-24T14-30-22_abc12345.csv
+    └── ...
 ```
 
 
 
 ## Persistence strategy
 
-1. **Load on start**: `CartProvider` loads cart + settings before rendering.
-2. **Debounced save (300ms)**: scheduled after every mutation.
+1. **Load on start**: `CartProvider` loads the cart deck + settings before rendering.
+2. **Debounced save (300ms)**: scheduled after every mutation. Each open cart is written to its own file, and files for closed carts are deleted.
 3. **Immediate flush**: on `AppState` `background` or `inactive`.
+4. **Checkout** writes that cart's trip CSV, then replaces only that cart with a blank one.
 
 
 

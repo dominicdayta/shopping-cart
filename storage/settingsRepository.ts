@@ -11,6 +11,7 @@ export function defaultSettings(): AppSettings {
     tipEnabled: false,
     tipRate: 0.15,
     tipAppliesTo: 'subtotal',
+    fabPosition: null,
   };
 }
 
@@ -21,7 +22,15 @@ export async function load(): Promise<AppSettings> {
   }
 
   try {
-    return { ...defaultSettings(), ...JSON.parse(raw) };
+    const parsed = { ...defaultSettings(), ...JSON.parse(raw) } as AppSettings;
+    const position = parsed.fabPosition;
+    if (
+      position &&
+      (!Number.isFinite(position.x) || !Number.isFinite(position.y))
+    ) {
+      parsed.fabPosition = null;
+    }
+    return parsed;
   } catch {
     return defaultSettings();
   }

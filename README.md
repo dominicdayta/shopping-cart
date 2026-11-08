@@ -1,6 +1,6 @@
-# Shopping Cart
+# Descartes
 
-A local-first iPhone shopping cart app built with Expo and React Native. Keep a running list of items, quantities, and prices while you shop with a live total at the top of the screen.
+A local-first iPhone shopping cart app built with Expo and React Native. Keep a running list of items, quantities, and prices while you shop, with a live total and a separate cart for each person.
 
 **Expo SDK:** 54 (chosen for compatibility with the App Store version of Expo Go)
 
@@ -133,10 +133,11 @@ UI components and native swipe gestures are not covered by automated tests. Veri
 
 - Add items with name, quantity, and unit price
 - Live running total and item count in the header
+- Several carts at once, each with its own total, name, and saved file
 - Merge duplicate items (same name + same unit price)
-- Swipe left for +/- quantity controls; swipe right to delete
+- Swipe right for Edit and Delete; swipe left for quantity controls
 - Currency setting (JPY, PHP, USD, EUR, GBP)
-- Cart persists across app restarts and iOS memory kills
+- Carts persist across app restarts and iOS memory kills
 
 
 
